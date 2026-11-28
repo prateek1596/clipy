@@ -31,6 +31,7 @@ function assertTiles(plan: ChunkPlan[], total: number, maxSec: number) {
   }
 }
 
+
 describe("parseSilencedetectOutput", () => {
   it("reads spans and closes one left open at the end", () => {
     const out = [
@@ -40,12 +41,46 @@ describe("parseSilencedetectOutput", () => {
       "[silencedetect @ 0x1] silence_end: 0.4 | silence_duration: 0.41",
       "[silencedetect @ 0x1] silence_start: 9",
     ].join("\n");
+
     expect(parseSilencedetectOutput(out, 10)).toEqual([
       { startSec: 1.5, endSec: 2.75 },
       { startSec: 0, endSec: 0.4 },
       { startSec: 9, endSec: 10 },
     ]);
     expect(parseSilencedetectOutput(out)).toHaveLength(2);
+  });
+
+  it("handles Windows CRLF line endings", () => {
+    const out = [
+      "[silencedetect @ 0x1] silence_start: 1.5",
+      "[silencedetect @ 0x1] silence_end: 2.75 | silence_duration: 1.25",
+    ].join("\r\n");
+
+    expect(parseSilencedetectOutput(out)).toEqual([
+      { startSec: 1.5, endSec: 2.75 },
+    ]);
+  });
+
+  it("calculates the start when an end line has no preceding start", () => {
+    const out =
+      "[silencedetect @ 0x1] silence_end: 2.75 | silence_duration: 1.25";
+
+    expect(parseSilencedetectOutput(out)).toEqual([
+      { startSec: 1.5, endSec: 2.75 },
+    ]);
+  });
+
+  it("discards zero-length silence spans", () => {
+    const out = [
+      "[silencedetect @ 0x1] silence_start: 1",
+      "[silencedetect @ 0x1] silence_end: 1 | silence_duration: 0",
+      "[silencedetect @ 0x1] silence_start: 3",
+      "[silencedetect @ 0x1] silence_end: 4 | silence_duration: 1",
+    ].join("\n");
+
+    expect(parseSilencedetectOutput(out)).toEqual([
+      { startSec: 3, endSec: 4 },
+    ]);
   });
 });
 
